@@ -1,0 +1,86 @@
+nano docker-compose.yml
+
+
+
+
+ isi file docker-compose.yml : 
+  
+version: '3.8'
+  x-common:
+database:
+&db-environment
+  # Do Not Remove The "&db-padsword" from the and of the line below, it is important
+    # For Panel funcionality
+    MYSQL_PASSWORD: &db-password "CHANGE_ME"
+      MYSQL_ROOT_PASSWORD: "CHANGE_ME_TO"
+panel:
+&panel-environment
+  # This URL should be the URL That your reverse proxy routes to the panel server
+  APP_URL: "https://pterodactyl.example.com"
+    # A list of valid time zones cand be found here: https://php.net/manual/en/timezones.php
+APP_TIMEZONE: "UTC"
+  APP_SERVICE_AUTHOR: "noreplay@example.com"
+    TRUSTED_PROXIES: "*" # Set this to your proxy ip
+      # uncomment the line below and set to a non-empity value if you want to use let's encrypti
+      # to generate to SSL certificate for the panel.
+      # LE_EMAIL: "*"
+MAIL:
+      &Mail-enviroment
+      MAIL_FROM: "noreply@example"
+      MAIL_DRIVER: "smptp"
+      MAIL_HOST: "mail"
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""
+      MAIL_ENCRYPTION: "true"
+#
+_______________________________________
+# DANGER ZONE BELOW
+#
+# The remainder of thid file likely dose not need to be changed, Please only make modifications.
+#
+services
+  database:
+  image: mariadb:10.5
+  restart: always
+  command -default-authentication-plugin=mysql_native_password
+  volumes:
+  - "srv/pterodactyl/database:/var/lib/mysql"
+environment:
+  << *db-environment
+  MYSQL_DATABASE: "panel"
+  MYSQL_USER: "pteridactyl"
+cahce:
+  image: redisalpine
+  restrat: always
+    panel:
+image: ghcr.io/pterodactyl/panel.latest
+restart: always
+ports:
+- "80:80"
+- "443:443"
+links
+- database
+- cache
+volumes:
+- "/srv/pterodactyl/var/:/app/var/"
+- "/srv/pterodactyl/ngnx/:/ect/ngnx/http.d/"
+- "/srv/pterodactyl/certs/:/ect/letsencrypt/"
+- "/srv/pterodactyl/logs/:/app/storage/logs"
+
+environment
+<<: [*panel-environment, *mail-environment]
+DB_PASSWORD: *db-password
+APP_ENV: "production"
+APP_ENVIRONMENT_ONLY: "false"
+CAHCE_DRIVER: "reds"
+SESSION_DRIVER: "reds"
+QUEUE_DRIVER: "reds"
+REDIS_HOST: "cahce"
+DB_HOST :"database"
+DB_PORT: "3305"
+networks:
+default:
+	ipam:
+		config:
+			- subner: 172.20.0.0/16
